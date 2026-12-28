@@ -10,7 +10,7 @@ https://github.com/user-attachments/assets/c377f14d-b75a-4f64-ac33-ad88ee0ce11c
 *Note: This model is 100% visual-only (`audio: false`, no microphone or audio processing in the pipeline). Words are softly whispered in the demo video solely so viewers can follow along.*
 
 ## Overview
-- **Vocabulary (9 classes):** `close`, `hello`, `no`, `open`, `podaa`, `silence`, `start`, `stop`, `yes`
+- **Vocabulary (8 classes):** `close`, `hello`, `no`, `open`, `silence`, `start`, `stop`, `yes`
 - **Dataset:** ~1,082 custom-recorded clips (single speaker, 30 frames per clip, grayscale `88×48` aligned mouth crops)
 - **Architecture:** 3D-CNN spatial-temporal feature extractor → 2-layer Bidirectional GRU → Linear classifier
 - **Robustness:** Trained with brightness/contrast jitter for lighting stability (90–99% confidence in dimly lit rooms)
