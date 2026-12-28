@@ -1,10 +1,11 @@
-```markdown
-# Silent Lip Reader (v1 — Single-Speaker Model)
+# Silent Lip Reader (Single-Speaker Model)
 
 A real-time silent speech recognition prototype built with **PyTorch (3D-CNN + BiGRU)**, **MediaPipe Face Landmarker**, **OpenCV**, and **FastAPI**, with a clean web UI for live browser inference.
 
 ## Demo
-[VIDEO_PLACEHOLDER]
+
+https://github.com/user-attachments/assets/c377f14d-b75a-4f64-ac33-ad88ee0ce11c
+
 
 *Note: This model is 100% visual-only (`audio: false`, no microphone or audio processing in the pipeline). Words are softly whispered in the demo video solely so viewers can follow along.*
 
