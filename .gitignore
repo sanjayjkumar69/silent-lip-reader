@@ -1,0 +1,7 @@
+venv/
+__pycache__/
+*.pyc
+dataset/
+dataset.zip
+.env
+*.mp4

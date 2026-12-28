@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Silent Lip Reader — Live Demo</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --card: #171a21;
+      --border: #2a2f3a;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #22c55e;
+      --danger: #ef4444;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 720px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.45);
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+
+    .header h1 { font-size: 1.25rem; font-weight: 600; }
+    .status {
+      font-size: 0.85rem;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+    .dot.recording { background: var(--danger); animation: pulse 0.9s infinite; }
+
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+
+    .video-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      background: #000;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scaleX(-1);
+    }
+
+    .progress-bar {
+      position: absolute;
+      top: 0;
+      left: 0;
+      height: 6px;
+      width: 0%;
+      background: var(--accent);
+      transition: width 0.04s linear;
+      z-index: 2;
+    }
+    .progress-bar.recording { background: var(--danger); }
+
+    .controls {
+      display: flex;
+      gap: 12px;
+      margin-top: 16px;
+    }
+
+    button {
+      flex: 1;
+      padding: 12px 18px;
+      border: none;
+      border-radius: 10px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      background: var(--accent);
+      color: #052e16;
+      transition: opacity 0.15s ease;
+    }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    button.recording { background: var(--danger); color: #fff; }
+
+    .result-box {
+      margin-top: 18px;
+      padding: 16px;
+      background: #0f1218;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+
+    .prediction-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 10px;
+    }
+
+    .pred-word { font-size: 2rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; }
+    .pred-conf { font-size: 1.4rem; font-weight: 600; color: var(--accent); }
+
+    .top3 { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+    .top3-item { display: flex; align-items: center; gap: 10px; font-size: 0.85rem; color: var(--muted); }
+    .bar-bg { flex: 1; height: 6px; background: #232732; border-radius: 99px; overflow: hidden; }
+    .bar-fill { height: 100%; background: var(--accent); border-radius: 99px; }
+
+    .words-hint {
+      margin-top: 14px;
+      font-size: 0.78rem;
+      color: var(--muted);
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>Silent Lip Reader</h1>
+      <div class="status"><span class="dot" id="statusDot"></span><span id="statusText">Ready</span></div>
+    </div>
+
+    <div class="video-wrap">
+      <div class="progress-bar" id="progressBar"></div>
+      <video id="video" autoplay playsinline muted></video>
+    </div>
+
+    <div class="controls">
+      <button id="recordBtn">Record Word (SPACE)</button>
+    </div>
+
+    <div class="result-box">
+      <div class="prediction-row">
+        <div class="pred-word" id="predWord">—</div>
+        <div class="pred-conf" id="predConf">0.0%</div>
+      </div>
+      <div class="top3" id="top3"></div>
+    </div>
+
+    <div class="words-hint">
+      Vocabulary: close · hello · no · open · podaa · silence · start · stop · yes
+    </div>
+  </div>
+
+  <canvas id="canvas" width="640" height="480" style="display:none;"></canvas>
+
+  <script>
+    // Change ONLY this URL when you deploy the backend (e.g., Hugging Face Spaces)
+    const API_URL = "http://127.0.0.1:8000/predict";
+    const TOTAL_FRAMES = 30;
+    const FRAME_INTERVAL_MS = 33; // ~30 fps
+
+    const video = document.getElementById("video");
+    const canvas = document.getElementById("canvas");
+    const ctx = canvas.getContext("2d");
+    const recordBtn = document.getElementById("recordBtn");
+    const progressBar = document.getElementById("progressBar");
+    const statusDot = document.getElementById("statusDot");
+    const statusText = document.getElementById("statusText");
+    const predWord = document.getElementById("predWord");
+    const predConf = document.getElementById("predConf");
+    const top3El = document.getElementById("top3");
+
+    let isRecording = false;
+
+    async function initCamera() {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 }, audio: false });
+        video.srcObject = stream;
+      } catch (err) {
+        statusText.textContent = "Camera blocked";
+        console.error(err);
+      }
+    }
+
+    function captureMirroredFrame() {
+      ctx.save();
+      ctx.translate(canvas.width, 0);
+      ctx.scale(-1, 1);
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      ctx.restore();
+      return canvas.toDataURL("image/jpeg", 0.85);
+    }
+
+    async function recordAndPredict() {
+      if (isRecording || !video.videoWidth) return;
+      isRecording = true;
+      recordBtn.disabled = true;
+      recordBtn.classList.add("recording");
+      recordBtn.textContent = "Recording...";
+      statusDot.classList.add("recording");
+      statusText.textContent = "Recording 30 frames";
+      progressBar.classList.add("recording");
+      progressBar.style.width = "0%";
+
+      const frames = [];
+      for (let i = 0; i < TOTAL_FRAMES; i++) {
+        frames.push(captureMirroredFrame());
+        progressBar.style.width = `${((i + 1) / TOTAL_FRAMES) * 100}%`;
+        await new Promise((r) => setTimeout(r, FRAME_INTERVAL_MS));
+      }
+
+      statusText.textContent = "Analyzing...";
+      recordBtn.textContent = "Processing...";
+
+      try {
+        const res = await fetch(API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ frames }),
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+
+        predWord.textContent = data.prediction;
+        predConf.textContent = `${(data.confidence * 100).toFixed(1)}%`;
+        top3El.innerHTML = (data.top3 || [])
+          .map(
+            (item) => `
+            <div class="top3-item">
+              <span style="width:68px; text-transform:uppercase;">${item.word}</span>
+              <div class="bar-bg"><div class="bar-fill" style="width:${(item.confidence * 100).toFixed(1)}%"></div></div>
+              <span style="width:46px; text-align:right;">${(item.confidence * 100).toFixed(1)}%</span>
+            </div>`
+          )
+          .join("");
+        statusText.textContent = `Ready (lip Δ: ${data.lip_change})`;
+      } catch (err) {
+        statusText.textContent = "Backend error — check server";
+        console.error(err);
+      } finally {
+        isRecording = false;
+        recordBtn.disabled = false;
+        recordBtn.classList.remove("recording");
+        recordBtn.textContent = "Record Word (SPACE)";
+        statusDot.classList.remove("recording");
+        progressBar.classList.remove("recording");
+      }
+    }
+
+    recordBtn.addEventListener("click", recordAndPredict);
+    window.addEventListener("keydown", (e) => {
+      if (e.code === "Space" && !e.repeat) {
+        e.preventDefault();
+        recordAndPredict();
+      }
+    });
+
+    initCamera();
+  </script>
+</body>
+</html>
