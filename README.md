@@ -20,7 +20,7 @@ https://github.com/user-attachments/assets/c377f14d-b75a-4f64-ac33-ad88ee0ce11c
 
 ## How to Run Locally
 1. **Install dependencies:**
-   ```bash
+```bash
    pip install torch opencv-python mediapipe numpy fastapi uvicorn pydantic
 
 ```
