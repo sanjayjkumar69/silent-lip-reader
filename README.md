@@ -16,9 +16,7 @@ https://github.com/user-attachments/assets/c377f14d-b75a-4f64-ac33-ad88ee0ce11c
 - **Robustness:** Trained with brightness/contrast jitter for lighting stability (90–99% confidence in dimly lit rooms)
 - **Preprocessing:** MediaPipe lip landmark alignment (`LIPS_INDEXES`, horizontal rotation correction, `PAD = 15`), plus a lip-opening motion gate (`LIP_MOTION_THRESHOLD = 0.06`) to filter silence
 
-## Generalization & Current Limitations (v1)
-This is intentionally scoped as a **single-speaker v1 prototype**. Cross-speaker testing showed that the model relies heavily on the primary speaker's lip geometry and pacing, so accuracy drops on unseen faces.
-- **Next step (v2):** Multi-speaker dataset expansion (e.g., GRID Corpus or additional speakers) to improve generalization before public deployment.
+*Note: This is intentionally scoped as a single-speaker prototype; accuracy may drop on unseen faces.*
 
 ## How to Run Locally
 1. **Install dependencies:**
